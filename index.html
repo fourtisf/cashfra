@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Cashfra">
 <meta name="robots" content="noindex,nofollow">
-<meta name="cashfra-build" content="2026-12-07-4">
+<meta name="cashfra-build" content="2026-12-07-5">
 <link rel="icon" href="favicon.ico" sizes="32x32">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -1299,7 +1299,10 @@ function render(){
  var hd=0,hn=0;
  P.forEach(function(t){var h=heldNow(t);if(h){hd+=h.d;hn++;}});
  $('#hh').classList.toggle('hide',!hn);
- $('#hh').textContent=hn?('At current prices '+usd(T.net+hd)+' \u00b7 '+(hd>=0?'+':'\u2212')+usd(Math.abs(hd))):'';
+ $('#hh').textContent=hn?('At current prices '+usd(T.net+hd)+' \u00b7 '+
+  /* a percentage of the booked profit while there is one to measure against;
+     across zero or a loss it would be nonsense, so dollars (as rule 8 does) */
+  (T.net>0.009?heldPct({d:hd,pct:hd/T.net*100}):(hd>=0?'+':'\u2212')+usd(Math.abs(hd)))):'';
  $('#vIn').textContent=usdc(T.gi);
  $('#vOut').textContent=usdc(T.go);
  $('#vCom').textContent=usdc(T.gc);
