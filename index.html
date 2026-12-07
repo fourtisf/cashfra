@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Cashfra">
 <meta name="robots" content="noindex,nofollow">
-<meta name="cashfra-build" content="2026-12-07-3">
+<meta name="cashfra-build" content="2026-12-07-4">
 <link rel="icon" href="favicon.ico" sizes="32x32">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -1299,7 +1299,7 @@ function render(){
  var hd=0,hn=0;
  P.forEach(function(t){var h=heldNow(t);if(h){hd+=h.d;hn++;}});
  $('#hh').classList.toggle('hide',!hn);
- $('#hh').textContent=hn?('if held all assets '+usd(T.net+hd)+' \u00b7 '+(hd>=0?'+':'\u2212')+usd(Math.abs(hd))):'';
+ $('#hh').textContent=hn?('At current prices '+usd(T.net+hd)+' \u00b7 '+(hd>=0?'+':'\u2212')+usd(Math.abs(hd))):'';
  $('#vIn').textContent=usdc(T.gi);
  $('#vOut').textContent=usdc(T.go);
  $('#vCom').textContent=usdc(T.gc);
@@ -1418,7 +1418,7 @@ function renderList(M){
     coin, at today's price, against what it was booked at */
  var hv=0,hr=0;
  L.forEach(function(t){var h=heldNow(t);if(h){hv+=h.v;hr+=recv(t);}});
- var heldLine=hr>0?'<div class="tot held"><span>If held until now</span>'+
+ var heldLine=hr>0?'<div class="tot held"><span>At current prices</span>'+
   '<span>booked <b>'+usd(hr)+'</b> &nbsp; now <b class="'+(hv>=hr?'pos':'neg')+'">'+usd(hv)+'</b> &nbsp; <b class="'+(hv>=hr?'pos':'neg')+'">'+
   (hv>=hr?'+':'\u2212')+usd(Math.abs(hv-hr))+' \u00b7 '+heldPct({d:hv-hr,pct:(hv-hr)/hr*100})+'</b></span></div>':'';
  el.innerHTML=order.map(function(d){
@@ -1547,7 +1547,7 @@ function row(t){
   subs.push('fee \u2212'+usd(comv(t))+(pc?' \u00b7 '+pctf(pc)+'%':'')+(allP?' \u2713':''));
  }
  var hd=heldNow(t);
- if(hd)subs.push(['if held '+usd(hd.v)+' \u00b7 '+heldPct(hd),hd.d>=0?'pos':'neg']);
+ if(hd)subs.push(['now '+usd(hd.v)+' \u00b7 '+heldPct(hd),hd.d>=0?'pos':'neg']);
  return'<button class="row" data-ed="'+t.id+'">'+
   '<span class="av" style="background:'+cm[1]+'">'+cm[0]+'</span>'+
   '<span class="rl"><span class="rt">'+(esc(t.party)||'<em>No name</em>')+pill+'</span>'+
