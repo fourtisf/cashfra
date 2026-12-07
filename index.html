@@ -904,7 +904,18 @@ var syncBusy=false, syncMsg='', syncT=null, syncSaving=false;
 
 function clone(o){return JSON.parse(JSON.stringify(o));}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
-function num(v){var x=parseFloat(String(v).replace(/,/g,''));return isFinite(x)?x:0;}
+/* Reads a typed number in either convention. A phone set to Indonesian (or
+   most of Europe) has "," as the decimal key, so "0,25" must be a quarter —
+   stripping every comma made it 25. With both marks present the last one is
+   the decimal point; a lone comma is a thousands mark only when it looks like
+   one ("1,000", "1,234,567"), otherwise it is the decimal point. */
+function num(v){
+ var s=String(v).trim().replace(/\s/g,''),c=s.lastIndexOf(','),d=s.lastIndexOf('.');
+ if(c>=0&&d>=0)s=c>d?s.replace(/\./g,'').replace(',','.'):s.replace(/,/g,'');
+ else if(c>=0)s=/^[-+]?[1-9]\d{0,2}(,\d{3})+$/.test(s)?s.replace(/,/g,''):(s.indexOf(',')===c?s.replace(',','.'):s.replace(/,/g,''));
+ else if(d>=0&&s.indexOf('.')!==d)s=s.replace(/\./g,'');
+ var x=parseFloat(s);return isFinite(x)?x:0;
+}
 function pad(x){return String(x).length<2?'0'+x:String(x);}
 function iso(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
 function today(){return iso(new Date());}
