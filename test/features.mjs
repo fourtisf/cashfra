@@ -244,6 +244,43 @@ check(await page.locator('#invTitle').textContent() === 'Invoice', 'a settled de
 await page.screenshot({ path: process.env.SHOT || '/tmp/cashfra-invoice.png' });
 await page.click('#invX'); await page.click('#fX');
 
+/* ── the recap as a file: the period on screen, month or week ──
+   It must say what the hero says. A recap that adds things up its own way is
+   a second set of books, and the first time the two disagree nobody knows
+   which to believe. */
+{
+  const { readFileSync } = await import('fs');
+  const grab = async () => {
+    const [d] = await Promise.all([page.waitForEvent('download'), page.click('#list [data-rdl]')]);
+    return { name: d.suggestedFilename(), body: readFileSync(await d.path(), 'utf8') };
+  };
+  /* read off the screen, as ALFA would: the period in the hero, and the
+     list's own footer, which is written to the cent */
+  const heroNet = () => page.evaluate(() => {
+    const t = document.querySelector('#list .tot'), b = t ? [...t.querySelectorAll('b')].map(x => x.textContent) : [];
+    return { label: document.getElementById('mLbl').textContent, n: t ? parseInt(t.textContent, 10) : 0,
+             gi: b[0] || '$0.00', net: (b[2] || '$0.00').replace(/^[-\u2212]/, '') };
+  });
+  await page.waitForTimeout(900);            // the net figure counts up; let it land
+  const mo = await grab(), hm = await heroNet();
+  check(/^cashfra-recap-[a-z0-9-]+-\d{4}-\d{2}\.html$/.test(mo.name), `the monthly recap downloads as a file named for the month: ${mo.name}`);
+  check(mo.body.startsWith('<!doctype html>') && mo.body.includes('Monthly recap') && mo.body.includes(hm.label),
+        `it is a page of its own, headed with the month on screen (${hm.label})`);
+  check(mo.body.includes('<div class="big">' + (mo.body.includes('<div class="big">\u2212') ? '\u2212' : '') + hm.net + '<'),
+        `its net profit is the hero's: ${hm.net}`);
+  check(mo.body.includes('>' + hm.gi + '</b>'), `and so is its money in: ${hm.gi}`);
+  check((mo.body.split('<h2>All entries</h2>')[1] || '').split('<tr>').length - 2 === hm.n,
+        `every entry of the month is listed: ${hm.n}`);
+  check(!/<script/i.test(mo.body) && !/https?:\/\//.test(mo.body), 'the file loads nothing from anywhere — it opens offline and sends nothing out');
+
+  await page.click('[data-per="w"]'); await page.waitForTimeout(900);
+  const wk = await grab(), hw = await heroNet();
+  check(/^cashfra-recap-[a-z0-9-]+-week-\d{4}-\d{2}-\d{2}\.html$/.test(wk.name), `in week view the same button gives the week: ${wk.name}`);
+  check(wk.body.includes('Weekly recap') && wk.body.includes(hw.label) && wk.body.includes(hw.gi),
+        `headed with the week on screen (${hw.label}) and carrying its money in`);
+  await page.click('[data-per="m"]'); await page.waitForTimeout(300);
+}
+
 await browser.close();
 report();
 if (bad.length) process.exit(1);
