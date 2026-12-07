@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Cashfra">
 <meta name="robots" content="noindex,nofollow">
-<meta name="cashfra-build" content="2026-12-07-7">
+<meta name="cashfra-build" content="2026-12-07-8">
 <link rel="icon" href="favicon.ico" sizes="32x32">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -119,6 +119,8 @@ button,label.sw,.row,.gk{cursor:pointer;-webkit-tap-highlight-color:transparent;
 .seh{display:flex;align-items:center;gap:10px;padding:24px 4px 12px}
 .seh h2{font-size:17px;font-weight:700;letter-spacing:-.01em}
 .seh .sp{flex:1}
+.rdlt{flex:none;display:inline-flex;align-items:center;gap:6px;background:var(--card);color:var(--ink);border-radius:999px;padding:9px 13px;font-size:13px;font-weight:600;box-shadow:var(--sh-sm);white-space:nowrap}
+.rdlt:active{transform:scale(.97)}
 .srch{position:relative;width:46%;max-width:230px}
 .srch input{width:100%;background:var(--card);border-radius:999px;padding:9px 14px 9px 34px;font-size:13.5px;box-shadow:var(--sh-sm)}
 .srch input::placeholder{color:var(--faint)}
@@ -670,6 +672,7 @@ body.locked{overflow:hidden}
   <div class="seh">
     <h2 id="lhTitle">Activity</h2>
     <div class="sp"></div>
+    <button class="rdlt hide" id="rdlTop" data-rdl="1" aria-label="Download recap"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>Recap</button>
     <div class="srch">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>
       <input type="search" id="q" placeholder="Search">
@@ -1406,6 +1409,12 @@ function renderList(M){
   return true;
  });
  $('#lhTitle').textContent=flt==='in'?'Money in':(flt==='out'?'Money out':(flt==='unpaid'?'Waiting on payment':'Activity'));
+ /* The recap button sits beside the heading, where it can be seen without
+    scrolling: at the foot of a month of entries it was reported as missing.
+    Only on the plain list — it downloads the whole period, so beside
+    "Money in" or a search it would promise the filtered one — and the long
+    filter headings leave no room for it on a phone anyway. */
+ $('#rdlTop').classList.toggle('hide',!M.length||!!flt||!!q);
  var el=$('#list');
  if(!L.length){
   el.innerHTML='<div class="zero"><span class="e">'+(q||flt?'\ud83d\udd0e':'\ud83c\udf31')+'</span>'+
