@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Cashfra">
 <meta name="robots" content="noindex,nofollow">
-<meta name="cashfra-build" content="2026-12-07-2">
+<meta name="cashfra-build" content="2026-12-07-3">
 <link rel="icon" href="favicon.ico" sizes="32x32">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -652,6 +652,7 @@ body.locked{overflow:hidden}
     <div class="hlbl">Net profit</div>
     <div class="hnet" id="net">$0</div>
     <div class="hrp" id="rp">&nbsp;</div>
+    <div class="hrp hide" id="hh"></div>
     <div class="hstreakw" id="streak"></div>
     <div class="hbars" id="strip"></div>
     <div class="hchips">
@@ -1292,6 +1293,13 @@ function render(){
  $('#next').disabled=perRange(1)[0]>new Date();
  animNet(T.net);
  $('#rp').textContent=(S.idr&&T.net)?('\u2248 '+idrf(T.net*S.idr)):'\u00a0';
+ /* The same profit with every coin that came in still held at today's price.
+    Beside the booked figure, never in place of it (rule 1): only the money
+    in moves, by what its coins have gained or lost since. */
+ var hd=0,hn=0;
+ P.forEach(function(t){var h=heldNow(t);if(h){hd+=h.d;hn++;}});
+ $('#hh').classList.toggle('hide',!hn);
+ $('#hh').textContent=hn?('if held all assets '+usd(T.net+hd)+' \u00b7 '+(hd>=0?'+':'\u2212')+usd(Math.abs(hd))):'';
  $('#vIn').textContent=usdc(T.gi);
  $('#vOut').textContent=usdc(T.go);
  $('#vCom').textContent=usdc(T.gc);
