@@ -288,6 +288,7 @@ To run one suite on its own:
 
 ```sh
 node test/deletes.mjs                   # no browser, no server, no npm
+node test/numbers.mjs                   # same — how a typed amount is read
 
 cd test && npm install && npx playwright install chromium && cd ..
 
