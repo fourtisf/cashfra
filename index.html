@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Cashfra">
 <meta name="robots" content="noindex,nofollow">
-<meta name="cashfra-build" content="2026-12-07-8">
+<meta name="cashfra-build" content="2026-12-07-9">
 <link rel="icon" href="favicon.ico" sizes="32x32">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -4403,17 +4403,37 @@ function recapData(){
     month is remembered, and the dollar total alone hides it. Only what was
     received \u2014 a half-paid deal brought half its coin \u2014 and "now" only
     where there is a live price to say it with. */
- var cm={},coins=[];
- ins.forEach(function(t){
-  var u=num(t.usd),r=recv(t),k=t.tok||'?';
-  if(!(u>0)||!(r>0))return;
-  if(!cm[k]){cm[k]={k:k,n:0,amt:0,v:0,now:0,live:liveRate(k)>0};coins.push(cm[k]);}
-  var a=num(t.amt)*(r/u);
-  cm[k].n++;cm[k].amt+=a;cm[k].v+=r;cm[k].now+=a*liveRate(k);
- });
- coins.sort(function(a,b){return b.v-a.v;});
+ function coinsOf(list){
+  var cm={},o=[];
+  list.forEach(function(t){
+   var u=num(t.usd),rc=recv(t),k=t.tok||'?';
+   if(t.type!=='in'||!(u>0)||!(rc>0))return;
+   if(!cm[k]){cm[k]={k:k,n:0,amt:0,v:0,now:0,live:liveRate(k)>0};o.push(cm[k]);}
+   var a=num(t.amt)*(rc/u);
+   cm[k].n++;cm[k].amt+=a;cm[k].v+=rc;cm[k].now+=a*liveRate(k);
+  });
+  return o.sort(function(a,b){return b.v-a.v;});
+ }
+ /* Looking at every brand at once, the file is still one recap — but it
+    says which brand each part of it came from. The same sums as Brand vs
+    brand in Insights: each brand carries its own costs plus its slice of the
+    shared ones, so the rows add up to the totals above them. */
+ var brands=[],anySh=false;
+ if(!brandView){
+  brands=S.brands.filter(function(b){return b;}).map(function(b){
+   var f=shareOf(b,r);
+   var L=S.tx.filter(function(t){return inRange(t,r)&&(t.brand===b||t.brand===SHARED);})
+    .map(function(t){
+     if(t.brand!==SHARED)return t;
+     anySh=true;
+     var c=clone(t);c.usd=+(num(t.usd)*f).toFixed(2);return c;
+    });
+   return{b:b,T:totals(L),coins:coinsOf(L)};
+  }).filter(function(o){return o.T.ni||o.T.no;});
+  if(brands.length<2)brands=[];
+ }
  return{
-  coins:coins,
+  coins:coinsOf(ins),brands:brands,anySh:anySh,
   brand:brandView||'All brands',label:perLabel(0),kind:per==='m'?'Monthly':'Weekly',
   from:iso(r[0]),to:iso(new Date(r[1].getFullYear(),r[1].getMonth(),r[1].getDate()-1)),
   T:T,prev:Tp,n:P.length,
@@ -4450,6 +4470,15 @@ function recapDoc(){
     '<td class="r n">'+usd(c.v)+'</td><td class="r n">'+(c.live?usd(c.now):'\u2014')+'</td></tr>';
   }).join('')+
   '</tbody><tfoot><tr><td>Total</td><td class="r">'+d.coins.reduce(function(a,c){return a+c.n;},0)+'</td><td></td><td class="r n">'+usd(T.gi)+'</td><td></td></tr></tfoot></table>':'';
+ var brands=d.brands.length?'<h2>By brand</h2><table><thead><tr><th>Brand</th><th class="r">Money in</th><th class="r">Money out</th><th class="r">Commission</th><th class="r">Net profit</th></tr></thead><tbody>'+
+  d.brands.map(function(o){
+   var cs=o.coins.map(function(c){return tokf(c.amt)+' '+c.k;}).join(' \u00b7 ');
+   return'<tr><td><b>'+esc(o.b)+'</b>'+(cs?'<br><i>'+esc(cs)+'</i>':'')+'</td>'+
+    '<td class="r n in">'+usd(o.T.gi)+'</td><td class="r n out">'+usd(o.T.go)+'</td><td class="r n">'+usd(o.T.gc)+'</td>'+
+    '<td class="r n"><b>'+sg(o.T.net)+'</b></td></tr>';
+  }).join('')+
+  '</tbody><tfoot><tr><td>All brands</td><td class="r n">'+usd(T.gi)+'</td><td class="r n">'+usd(T.go)+'</td><td class="r n">'+usd(T.gc)+'</td><td class="r n">'+sg(T.net)+'</td></tr></tfoot></table>'+
+  (d.anySh?'<p class="vs">Costs marked shared are split between the brands by each one\u2019s share of the money in.</p>':''):'';
  var rows=d.rows.map(function(t){
   var inc=t.type==='in',st=t.status||'paid';
   var val=inc?recv(t):num(t.usd);
@@ -4493,7 +4522,7 @@ function recapDoc(){
   '<div class="ts">'+tile('Money in',usd(T.gi),'in')+tile('Money out',usd(T.go),'out')+tile('Commission',usd(T.gc))+
   tile('Waiting on payment',usd(T.pi))+'</div>'+vs+
   (d.held!==null?'<p class="vs">At current prices the net profit would be '+sg(d.held)+' — the coins received, valued at the price when this file was made. Every other figure here is as booked.</p>':'')+
-  coins+tbl('Money in',d.ins,T.gi)+tbl('Money out',d.outs,T.go)+team+
+  brands+coins+tbl('Money in',d.ins,T.gi)+tbl('Money out',d.outs,T.go)+team+
   (rows?'<h2>All entries</h2><table><thead><tr><th>Date</th><th>Name</th><th>Category</th><th class="r">Amount</th><th class="r">USD</th></tr></thead><tbody>'+rows+'</tbody></table>'
        :'<p class="vs">No entries in this period.</p>')+
   '<p class="ft">Generated '+esc(dt(today()))+' · Cashfra</p>'+
