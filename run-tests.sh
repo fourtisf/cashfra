@@ -42,6 +42,7 @@ run() {
 echo "== no dependencies"
 run deletes node test/deletes.mjs
 run numbers node test/numbers.mjs
+run held node test/held.mjs
 
 if [ ! -d test/node_modules/playwright ]; then
   echo

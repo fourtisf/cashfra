@@ -19,6 +19,7 @@ jobs:
           node-version: 22
       - run: node test/deletes.mjs
       - run: node test/numbers.mjs
+      - run: node test/held.mjs
 
   browser:
     runs-on: ubuntu-latest
