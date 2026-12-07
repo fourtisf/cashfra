@@ -5,7 +5,7 @@
  * Nothing here touches app data — the ledger lives in localStorage, never in
  * the cache, so activating a new shell can never drop a single entry.
  */
-var BUILD = '2026-12-07-6';
+var BUILD = '2026-12-07-7';
 var CACHE = 'cashfra-' + BUILD;
 var SHELL = [
   './',

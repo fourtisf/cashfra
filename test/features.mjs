@@ -271,6 +271,25 @@ await page.click('#invX'); await page.click('#fX');
   check(mo.body.includes('>' + hm.gi + '</b>'), `and so is its money in: ${hm.gi}`);
   check((mo.body.split('<h2>All entries</h2>')[1] || '').split('<tr>').length - 2 === hm.n,
         `every entry of the month is listed: ${hm.n}`);
+  /* what was earned in each coin, straight from the saved entries: only what
+     was actually received, so a half-paid deal counts half its coin */
+  const coins = await page.evaluate(label => {
+    const S = JSON.parse(localStorage.getItem('fourtis:ledger:v3')), o = {};
+    const MO = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+    S.tx.forEach(t => {
+      if (t.type !== 'in' || label !== MO[+t.date.slice(5, 7) - 1] + ' ' + t.date.slice(0, 4)) return;
+      const st = t.status || 'paid', u = +t.usd, r = st === 'unpaid' ? 0 : st === 'dp' ? +t.paid : u;
+      if (!(u > 0) || !(r > 0)) return;
+      (o[t.brand] = o[t.brand] || {})[t.tok] = ((o[t.brand] || {})[t.tok] || 0) + t.amt * (r / u);
+    });
+    return o;
+  }, hm.label);
+  const sec = (mo.body.split('<h2>Earned by coin</h2>')[1] || '').split('</table>')[0];
+  const shown = Object.fromEntries([...sec.matchAll(/<b>([\d.,]+) ([A-Z]+)<\/b>/g)].map(m => [m[2], +m[1].replace(/,/g, '')]));
+  const mine = coins[/recap-([a-z0-9-]+)-\d{4}/.exec(mo.name)[1].replace(/^./, c => c.toUpperCase())] || {};
+  check(Object.keys(shown).length > 0 && Object.keys(shown).length === Object.keys(mine).length
+        && Object.keys(mine).every(k => Math.abs(shown[k] - mine[k]) < 0.01),
+        `it says what was earned in each coin: ${Object.entries(shown).map(([k, v]) => v + ' ' + k).join(', ')}`);
   check(!/<script/i.test(mo.body) && !/https?:\/\//.test(mo.body), 'the file loads nothing from anywhere — it opens offline and sends nothing out');
 
   await page.click('[data-per="w"]'); await page.waitForTimeout(900);
