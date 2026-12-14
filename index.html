@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Cashfra">
 <meta name="robots" content="noindex,nofollow">
-<meta name="cashfra-build" content="2026-12-07-9">
+<meta name="cashfra-build" content="2026-12-14-1">
 <link rel="icon" href="favicon.ico" sizes="32x32">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -85,6 +85,9 @@ button,label.sw,.row,.gk{cursor:pointer;-webkit-tap-highlight-color:transparent;
 .hnav:disabled{opacity:.35;cursor:default}
 .hlbl{text-align:center;font-size:12.5px;opacity:.72;font-weight:500}
 .hnet{text-align:center;font-family:var(--disp);font-size:42px;font-weight:800;letter-spacing:-.02em;line-height:1.12;margin-top:2px;font-variant-numeric:tabular-nums}
+.hrev{text-align:center;font-size:14px;font-weight:600;margin-top:4px;font-variant-numeric:tabular-nums}
+.hrev b{font-family:var(--disp);font-weight:800}
+.hrev span{opacity:.72;font-weight:500}
 .hrp{text-align:center;font-size:13px;opacity:.72;margin-top:2px;font-variant-numeric:tabular-nums}
 .hbars{display:flex;align-items:flex-end;gap:4px;height:34px;margin:16px 6px 14px}
 .hb{flex:1;height:100%;display:flex;align-items:flex-end;padding:0;border-radius:3px}
@@ -654,6 +657,7 @@ body.locked{overflow:hidden}
     </div>
     <div class="hlbl">Net profit</div>
     <div class="hnet" id="net">$0</div>
+    <div class="hrev" id="rev"></div>
     <div class="hrp" id="rp">&nbsp;</div>
     <div class="hrp hide" id="hh"></div>
     <div class="hstreakw" id="streak"></div>
@@ -1296,6 +1300,10 @@ function render(){
  $('#mLbl').textContent=perLabel(0);
  $('#next').disabled=perRange(1)[0]>new Date();
  animNet(T.net);
+ /* Revenue is everything that came in, before costs: the figure the profit
+    above is taken out of, with the share of it that was kept. */
+ $('#rev').innerHTML=T.gi>0.009?('<span>Revenue</span> <b>'+usd(T.gi)+'</b>'+
+  '<span> \u00b7 '+Math.round(T.net/T.gi*100)+'% margin</span>'):'';
  $('#rp').textContent=(S.idr&&T.net)?('\u2248 '+idrf(T.net*S.idr)):'\u00a0';
  /* The same profit with every coin that came in still held at today's price.
     Beside the booked figure, never in place of it (rule 1): only the money
