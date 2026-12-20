@@ -65,6 +65,21 @@ forgotten and installed phones will keep the old app.
 Never run `bump-version.sh` on the server. It edits tracked files, which dirties
 the checkout and blocks the next `git pull --ff-only`.
 
+## The site is hidden behind a secret link
+
+Typing `cashfra.com` gets a 404; only `https://cashfra.com/k/<key>` lets a
+browser in. Turn it on, or show the link again, with:
+
+```sh
+sudo bash /opt/cashfra/deploy/vps-protect.sh
+```
+
+`--new` replaces the link (every device must open the new one), `--off` opens
+the site to everyone. `cashfra-deploy` leaves it in place and checks the page
+with the key, so "page 200 ok" still means the deploy worked. A plain
+`curl https://cashfra.com/` answering 404 is the gate working, not a broken
+deploy. Details in `README.md`, *Keep strangers out*.
+
 ## Verifying by hand
 
 ```sh
