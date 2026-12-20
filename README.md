@@ -29,7 +29,7 @@ documents the data model and the business rules that must not change.
 | `deploy/nginx.conf` | The nginx site it installs (certbot adds TLS to it). |
 | `deploy/sync-server.js` | Optional. ~90 lines of Node that hold one JSON blob per token, so several devices can share one ledger. |
 | `deploy/vps-sync-setup.sh` | Turns that on: service user, token, systemd unit, nginx `/sync`, then checks it. |
-| `deploy/vps-protect.sh` | Puts the whole site behind a username and password (nginx Basic Auth), then checks it. |
+| `deploy/vps-protect.sh` | Hides the site: 404 for anyone without the secret link, then checks it. |
 | `deploy/upload-ftp.sh` · `.ps1` | The same, for shared hosting with only FTP. |
 | `robots.txt` | Belt and braces on top of the `noindex` header. |
 | `bump-version.sh` | Bumps the service-worker cache name. Run before each deploy. |
@@ -117,30 +117,32 @@ sudo systemctl reload nginx
 
 Only the app is published: no `.md`, no `deploy/`, no `test/`, no `.git`.
 
-### Keep strangers out — site password
+### Keep strangers out — secret link
 
 The app's access code only locks the screen in the browser; anyone who finds
-the address can still load the page. To make the server itself ask first:
+the address can still load the page. To hide the site itself:
 
 ```sh
-sudo bash /opt/cashfra/deploy/vps-protect.sh          # user "alfa", asks for the password
-sudo bash /opt/cashfra/deploy/vps-protect.sh budi     # a different user name
-sudo bash /opt/cashfra/deploy/vps-protect.sh --off    # remove it again
+sudo bash /opt/cashfra/deploy/vps-protect.sh          # turn on; prints the secret link
+sudo bash /opt/cashfra/deploy/vps-protect.sh --new    # a new link; every device locked out
+sudo bash /opt/cashfra/deploy/vps-protect.sh --off    # open to everyone again
 ```
 
-Every page then answers `401` until the browser's own login box is filled in;
-each phone asks once and remembers it. Run it again to change the password.
-It survives `vps-update.sh`, which never rewrites an installed nginx site.
+Typing `cashfra.com` then gets **404 Not Found**. The link,
+`https://cashfra.com/k/<32 hex>`, sets a cookie (Secure, HttpOnly, ~400 days,
+the most Chrome keeps) and redirects to `/`; that browser, and the app
+installed from it, stays in. Open the link again if the cookie runs out or the
+browser's data is cleared. Running the script again shows the same link; the
+key lives in `/etc/nginx/cashfra-secret`. It survives `vps-update.sh`, which
+never rewrites an installed nginx site and now checks the page with the cookie.
 
-Left open on purpose: `/sync` (it has its own key and guess limit, and a 401
-there would read as "wrong code" in the app), and `manifest.json`, `icons/`,
-`favicon.ico`, `robots.txt` — Chrome fetches the manifest and its icons
-without the password, so locking them breaks *Add to Home screen*. None of
-them reveals anything about the ledger.
+Left open on purpose: `/sync` (it has its own key and guess limit), and
+`manifest.json`, `icons/`, `favicon.ico`, `robots.txt` — Chrome fetches the
+manifest and its icons without cookies, so hiding them breaks *Add to Home
+screen*. None of them reveals anything about the ledger.
 
-On Hostinger shared hosting use hPanel → **Advanced → Password Protect
-Directories** instead — and note that the next `upload-ftp.sh` replaces
-`.htaccess`, so check the protection is still on after each upload.
+This is a hidden door, not a lock with a name on it: whoever holds the link
+gets in, so do not paste it into a chat or a search bar that keeps history.
 
 ### Sync across devices — optional
 

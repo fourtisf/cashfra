@@ -99,12 +99,15 @@ fi
 echo
 echo "==> checking https://$DOMAIN"
 say() { printf '    %-26s %s\n' "$1" "$2"; }
-code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 "https://$DOMAIN/" 2>/dev/null || echo 000)
+# behind the secret link (deploy/vps-protect.sh) the page is a 404 without its cookie
+KEYARG=()
+[ -s /etc/nginx/cashfra-secret ] && grep -q cashfra-gate "$SITE" && KEYARG=(-b "cashfra_key=$(cat /etc/nginx/cashfra-secret)")
+code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 "${KEYARG[@]}" "https://$DOMAIN/" 2>/dev/null || echo 000)
 say "page"        "$code$([ "$code" = 200 ] && echo '  ok' || echo '  not 200 — see: journalctl -u nginx -n 40')"
-hdr=$(curl -sSI --max-time 15 "https://$DOMAIN/sw.js" 2>/dev/null || true)
+hdr=$(curl -sSI --max-time 15 "${KEYARG[@]}" "https://$DOMAIN/sw.js" 2>/dev/null || true)
 say "sw.js cache" "$(echo "$hdr" | grep -qi 'cache-control:.*no-cache' && echo 'no-cache  ok' || echo 'MISSING — updates will stall')"
-say "noindex"     "$(curl -sSI --max-time 15 "https://$DOMAIN/" 2>/dev/null | grep -qi 'x-robots-tag' && echo 'set  ok' || echo 'missing')"
-say "build live"  "$(curl -sS --max-time 15 "https://$DOMAIN/sw.js" 2>/dev/null | grep -q "var BUILD = '$BUILD';" && echo "$BUILD  ok" || echo 'old build still served')"
+say "noindex"     "$(curl -sSI --max-time 15 "${KEYARG[@]}" "https://$DOMAIN/" 2>/dev/null | grep -qi 'x-robots-tag' && echo 'set  ok' || echo 'missing')"
+say "build live"  "$(curl -sS --max-time 15 "${KEYARG[@]}" "https://$DOMAIN/sw.js" 2>/dev/null | grep -q "var BUILD = '$BUILD';" && echo "$BUILD  ok" || echo 'old build still served')"
 echo
 echo "    Open https://$DOMAIN/ and unlock with 162007, then change the code in Settings."
 if [ -d "$ROOT.prev" ]; then
