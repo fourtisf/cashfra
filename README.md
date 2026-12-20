@@ -146,7 +146,18 @@ never rewrites an installed nginx site and now checks the page with the cookie.
 Left open on purpose: `/sync` (it has its own key and guess limit), and
 `manifest.json`, `icons/`, `favicon.ico`, `robots.txt` — Chrome fetches the
 manifest and its icons without cookies, so hiding them breaks *Add to Home
-screen*. None of them reveals anything about the ledger.
+screen*. None of them reveals anything about the ledger. `sw.js` is open too,
+for the reason below.
+
+**A cached copy does not get past the gate.** A browser that opened the app
+before the gate went up, or whose link was replaced with `--new`, still holds
+the shell in its service-worker cache — and a cache-first worker would go on
+showing it without ever asking the server. So a page load asks the server
+first (waiting up to 4 seconds), and a 404 there makes the worker delete its
+cache and unregister. No answer at all — offline — still opens the cached app.
+A browser stuck on an older worker picks up the new `sw.js` (which is why that
+file stays open), and the new worker, finding the page is a 404, reloads the
+screen into it. That browser's ledger in `localStorage` is not touched.
 
 This is a hidden door, not a lock with a name on it: whoever holds the link
 gets in, so do not paste it into a chat or a search bar that keeps history.

@@ -19,6 +19,10 @@
 #                         Chrome fetches the manifest and its icons without
 #                         cookies, so hiding them breaks "Add to Home screen".
 #                         None of them says anything about the ledger.
+#   sw.js                 a browser that cached the app before the gate went up
+#                         must be able to fetch the new worker, because it is
+#                         the worker that notices the 404 and drops the cache.
+#                         Hidden, an old cached copy would open forever.
 #   /.well-known/         certbot renewals.
 #
 # Needs deploy/vps-setup.sh to have run first. Safe to re-run.
@@ -95,6 +99,7 @@ map \$uri \$cashfra_public {
     default            0;
     /k/$KEY            1;
     /sync              1;
+    /sw.js             1;
     /manifest.json     1;
     /favicon.ico       1;
     /robots.txt        1;

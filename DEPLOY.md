@@ -78,7 +78,8 @@ sudo bash /opt/cashfra/deploy/vps-protect.sh
 the site to everyone. `cashfra-deploy` leaves it in place and checks the page
 with the key, so "page 200 ok" still means the deploy worked. A plain
 `curl https://cashfra.com/` answering 404 is the gate working, not a broken
-deploy. Details in `README.md`, *Keep strangers out*.
+deploy. A browser that still shows the app from its cache drops it on its next
+load. Details in `README.md`, *Keep strangers out*.
 
 ## Verifying by hand
 

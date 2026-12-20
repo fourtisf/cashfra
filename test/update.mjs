@@ -56,10 +56,16 @@ execSync('./bump-version.sh', { cwd: SITE });
 execSync(`sed -i 's|<title>Cashfra</title>|<title>Cashfra v2</title>|' ${SITE}/index.html`);
 
 await p.goto(BASE, { waitUntil: 'load' });
+/* a page load asks the server first — it is the server that says who is let
+   in — so a fresh load shows the new page at once, whichever worker is in
+   charge. What must not happen is a reload of a screen already in use. */
+check((await p.title()) === 'Cashfra v2', `a fresh load gets the page from the server (${await p.title()})`);
+await p.evaluate(() => { window.__live = 1; });
 const s1 = await until(s => s.waiting === 'installed');
 check(s1.waiting === 'installed', `new build installs and waits (waiting=${s1.waiting})`);
 check(s1.caches.length === 2, `both shells held while it waits: ${s1.caches}`);
-check((await p.title()) === 'Cashfra', 'the live page is never reloaded out from under the user');
+await p.waitForTimeout(1500);
+check((await p.evaluate(() => window.__live)) === 1, 'the live page is never reloaded out from under the user');
 
 // ── the swap happens once the app is backgrounded ─────────────────────────
 await p.evaluate(() => {
