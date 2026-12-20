@@ -33,24 +33,43 @@ LINE='include snippets/cashfra-gate.conf;'
 [ "$(id -u)" = 0 ] || { echo "run this with sudo" >&2; exit 1; }
 [ -f "$SITE" ] || { echo "$SITE is missing — run deploy/vps-setup.sh first" >&2; exit 1; }
 
-BAK="$SITE.bak.$(date +%s)"
-cp "$SITE" "$BAK"
+DOMAIN=${DOMAIN:-$(awk '/server_name/ { gsub(";",""); print $2; exit }' "$SITE")}
+[ -n "$DOMAIN" ] || { echo "could not read the domain from $SITE — run with DOMAIN=cashfra.com" >&2; exit 1; }
+
+# Every enabled nginx file whose server_name lists this domain — certbot (or a
+# hand edit) may have put the https block in a different file, or in a block
+# with no root line, and that block is the one the world actually reaches.
+FILES=()
+while IFS= read -r f; do
+  f=$(readlink -f "$f")
+  [ -f "$f" ] || continue
+  case " ${FILES[*]} " in *" $f "*) continue;; esac
+  grep -qE "^[[:space:]]*server_name[[:space:]].*(^|[[:space:]])(www\.)?${DOMAIN//./\\.}([[:space:];]|$)" "$f" && FILES+=("$f")
+done < <(nginx -T 2>/dev/null | sed -n 's/^# configuration file \(.*\):$/\1/p')
+[ -f "$SITE" ] && case " ${FILES[*]} " in *" $(readlink -f "$SITE") "*) ;; *) FILES+=("$(readlink -f "$SITE")");; esac
+
+# backups go outside sites-enabled, where nginx would load them as live config
+BAKDIR=/etc/nginx/cashfra-backups/$(date +%Y%m%d-%H%M%S)
+mkdir -p "$BAKDIR"
+i=0; for f in "${FILES[@]}"; do cp -p "$f" "$BAKDIR/$i"; echo "$f" > "$BAKDIR/$i.path"; i=$((i+1)); done
+restore() { for b in "$BAKDIR"/*.path; do [ -e "$b" ] && cp -p "${b%.path}" "$(cat "$b")"; done; }
 reload() {
   if ! nginx -t; then
-    echo "!!  nginx rejected the config — restoring the previous site file" >&2
-    cp "$BAK" "$SITE"; rm -f "$MAP"; nginx -t && systemctl reload nginx
+    echo "!!  nginx rejected the config — restoring the previous files" >&2
+    restore; rm -f "$MAP"; nginx -t && systemctl reload nginx
     exit 1
   fi
   systemctl reload nginx
 }
+unhook() { for f in "${FILES[@]}"; do sed -i "/$1/d" "$f"; done; }
 
 # an earlier version of this script used a password box; take it out
-sed -i '/include snippets\/cashfra-auth\.conf;/d' "$SITE"
+unhook 'include snippets\/cashfra-auth\.conf;'
 rm -f /etc/nginx/snippets/cashfra-auth.conf /etc/nginx/conf.d/cashfra-auth-map.conf
 
 # ── off ─────────────────────────────────────────────────────────────────────
 if [ "${1:-}" = "--off" ]; then
-  sed -i '/include snippets\/cashfra-gate\.conf;/d' "$SITE"
+  unhook 'include snippets\/cashfra-gate\.conf;'
   rm -f "$MAP" "$SNIP"
   reload
   echo "==> the site is open to everyone again ($KEYFILE kept for next time)"
@@ -102,27 +121,48 @@ location = /k/$KEY {
 EOF
 )
 
-# ── hook it into every server block that serves the app (http and, after ──
-#    certbot, https) — they are the ones with a root line
-if ! grep -qF "$LINE" "$SITE"; then
-  awk -v line="    $LINE" '{ print } /^[[:space:]]*root[[:space:]]/ { print line }' \
-      "$SITE" > "$SITE.new" && mv "$SITE.new" "$SITE"
-  grep -qF "$LINE" "$SITE" || { echo "!!  no 'root' line found in $SITE — nothing hooked in" >&2; cp "$BAK" "$SITE"; exit 1; }
-fi
+# ── hook it into every server block that answers for the domain: right ──
+#    after its server_name line, in whichever file it lives
+unhook 'include snippets\/cashfra-gate\.conf;'
+for f in "${FILES[@]}"; do
+  awk -v d="$DOMAIN" -v line="    $LINE" '
+    { print }
+    /^[[:space:]]*server_name[[:space:]]/ {
+      n = split($0, w, /[[:space:];]+/); hit = 0
+      for (i = 1; i <= n; i++) if (w[i] == d || w[i] == "www." d) hit = 1
+      if (hit) print line
+    }' "$f" > "$f.cashfra-new" && cat "$f.cashfra-new" > "$f" && rm -f "$f.cashfra-new"
+done
+hooked=$(cat "${FILES[@]}" | grep -cF "$LINE" || true)
+[ "$hooked" -gt 0 ] || { echo "!!  no server block names $DOMAIN — nothing hooked in" >&2; restore; exit 1; }
+echo "==> hooked into $hooked server block(s):"
+for f in "${FILES[@]}"; do grep -qF "$LINE" "$f" && echo "      $f"; done
 reload
 
 # ── did it work? ────────────────────────────────────────────────────────────
-DOMAIN=$(awk '/server_name/ { gsub(";",""); print $2; exit }' "$SITE")
 BASE=${CASHFRA_CHECK_BASE:-https://$DOMAIN}
 say() { printf '    %-30s %s\n' "$1" "$2"; }
 get() { curl -sS -o /dev/null -w '%{http_code}' --max-time 15 "$@" 2>/dev/null || echo 000; }
+bad=0
+want() { local got=$1 exp=$2 label=$3 note=$4
+  if [ "$got" = "$exp" ]; then say "$label" "$got  ok$note"; else say "$label" "$got  EXPECTED $exp"; bad=1; fi; }
 echo
 echo "==> checking $BASE"
-c=$(get "$BASE/");                               say "typed in, no link"  "$c$([ "$c" = 404 ] && echo '  ok, hidden' || echo '  EXPECTED 404')"
-c=$(get "$BASE/k/$KEY");                         say "the secret link"    "$c$([ "$c" = 302 ] && echo '  ok, lets in' || echo '  EXPECTED 302')"
-c=$(get -b "cashfra_key=$KEY" "$BASE/");         say "after the link"     "$c$([ "$c" = 200 ] && echo '  ok' || echo '  EXPECTED 200')"
-c=$(get "$BASE/manifest.json");                  say "manifest (install)" "$c$([ "$c" = 200 ] && echo '  ok' || echo '  EXPECTED 200')"
+want "$(get "$BASE/")"                        404 "typed in, no link"  ", hidden"
+want "$(get "$BASE/k/$KEY")"                  302 "the secret link"    ", lets in"
+want "$(get -b "cashfra_key=$KEY" "$BASE/")"  200 "after the link"     ""
+want "$(get "$BASE/manifest.json")"           200 "manifest (install)" ""
 echo
+if [ "$bad" = 1 ]; then
+  echo "!!  the site is NOT hidden yet. Something other than these blocks answers"
+  echo "    for $DOMAIN. Send this output to whoever is helping you:"
+  echo
+  nginx -T 2>/dev/null | grep -E '^# configuration file|listen |server_name |root |proxy_pass |return |include snippets/cashfra' | grep -v mime.types | sed 's/^/      /'
+  echo
+  echo "      ip: $(getent ahostsv4 "$DOMAIN" | awk '{print $1; exit}')   this server: $(hostname -I | awk '{print $1}')"
+  curl -sSI --max-time 15 "$BASE/" 2>/dev/null | grep -iE '^(server|cf-ray|via|x-served-by):' | sed 's/^/      /'
+  exit 1
+fi
 echo "    Your secret link — open it once on each phone and laptop, keep it private:"
 echo
 echo "        https://$DOMAIN/k/$KEY"
