@@ -151,6 +151,13 @@ get() { curl -sS -o /dev/null -w '%{http_code}' --max-time 15 "$@" 2>/dev/null |
 bad=0
 want() { local got=$1 exp=$2 label=$3 note=$4
   if [ "$got" = "$exp" ]; then say "$label" "$got  ok$note"; else say "$label" "$got  EXPECTED $exp"; bad=1; fi; }
+# a reload is not instant: for a moment the old workers still answer, with the
+# old key. Checking straight away reads that as a failure and withholds the
+# link from a site that is in fact fine — so wait until the new key is live.
+for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+  [ "$(get "$BASE/k/$KEY")" = 302 ] && break
+  sleep 1
+done
 echo
 echo "==> checking $BASE"
 want "$(get "$BASE/")"                        404 "typed in, no link"  ", hidden"
